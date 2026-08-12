@@ -55,13 +55,13 @@
     letter-spacing: -.015em; color: var(--ink); margin: 0 auto 26px;
     max-width: 17ch; text-wrap: balance;
   }
-  .authors { font-size: 17px; color: var(--ink); margin: 0 0 6px; font-weight: 500; }
-  .affil { font-size: 15.5px; color: var(--muted); margin: 0 0 4px; }
-  .placeholder {
-    font-family: "JetBrains Mono", monospace; font-size: 13px; color: var(--accent);
-    background: var(--soft); border: 1px dashed #d7c3bd; border-radius: 4px;
-    padding: 3px 9px; display: inline-block;
-  }
+  .authors { font-size: 18px; color: var(--ink); margin: 0 0 6px; font-weight: 500; line-height: 1.55; }
+  .authors a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+  .authors a:hover { border-bottom-color: var(--accent); color: var(--accent); }
+  .authors sup { color: var(--accent); font-size: .74em; }
+  .affil { font-size: 16px; color: var(--body); margin: 0 0 6px; }
+  .eqcontrib { font-size: 13.5px; color: var(--muted); margin: 0; }
+  .eqcontrib sup { color: var(--accent); }
   .links { display: flex; flex-wrap: wrap; gap: 11px; justify-content: center; margin: 30px 0 0; }
   .btn {
     font-size: 14.5px; font-weight: 500; text-decoration: none;
@@ -168,8 +168,13 @@
   <div class="wrap">
     <div class="wip">Work in progress</div>
     <h1>Generative Failure-to-Success Bridging for Robot Learning</h1>
-    <p class="authors"><span class="placeholder">author list TBA</span></p>
-    <p class="affil"><span class="placeholder">affiliations TBA</span></p>
+    <p class="authors">
+      <a href="https://junhahyung.github.io/">Junha Hyung</a><sup>*</sup>,
+      Hyojin Jang<sup>*</sup>,
+      Jaegul Choo
+    </p>
+    <p class="affil">KAIST</p>
+    <p class="eqcontrib"><sup>*</sup> Equal contribution</p>
     <div class="links">
       <a class="btn soon" href="#" onclick="return false;" aria-disabled="true">Paper</a>
       <a class="btn soon" href="#" onclick="return false;" aria-disabled="true">arXiv</a>
@@ -332,9 +337,9 @@
 <section id="bibtex">
   <div class="wrap narrow">
     <h2>BibTeX</h2>
-    <pre>@misc{bridging2026,
+    <pre>@misc{hyung2026bridging,
   title  = {Generative Failure-to-Success Bridging for Robot Learning},
-  author = {TBA},
+  author = {Hyung, Junha and Jang, Hyojin and Choo, Jaegul},
   year   = {2026},
   note   = {Work in progress}
 }</pre>

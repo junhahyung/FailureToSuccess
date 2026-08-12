@@ -1,5 +1,8 @@
 # Generative Failure-to-Success Bridging for Robot Learning
 
+Junha Hyung\*, Hyojin Jang\*, Jaegul Choo — KAIST  
+<sub>\* equal contribution</sub>
+
 Project page (work in progress).
 
 Live: https://junhahyung.github.io/FailureToSuccess/
