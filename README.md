@@ -1,6 +1,7 @@
 # Generative Failure-to-Success Bridging for Robot Learning
 
-Junha Hyung\*, Hyojin Jang\*, Jaegul Choo — KAIST  
+Junha Hyung\*, Hyojin Jang\*, Jaegul Choo  
+KAIST  
 <sub>\* equal contribution</sub>
 
 Project page (work in progress).
@@ -11,13 +12,13 @@ Live: https://junhahyung.github.io/FailureToSuccess/
 from offline robot datasets into synthetic recovery demonstrations:
 
 1. A vision-language model parses task stages and detects failure-induced regressions,
-   giving the **prefix** — the first stable state after a consequential failure.
+   giving the **prefix**: the first stable state after a consequential failure.
 2. A retrieval module proposes semantically valid, locally compatible success
    **suffixes** that restore or surpass the last reliably achieved stage.
 3. A pretrained inverse dynamics model generates the missing recovery actions
    (bounded horizon, up to ~96 steps).
 4. An action-conditioned world model completes the intermediate observations needed
-   for frame–action policy training.
+   for frame-action policy training.
 
 The hypothesis is that carefully filtered synthetic bridges improve downstream
 recovery and task success without exact reconstruction of each real-world scene in

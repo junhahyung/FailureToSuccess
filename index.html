@@ -299,8 +299,8 @@
 <section id="teaser">
   <div class="wrap">
     <div class="legend">
-      <span><i class="dot" style="background:#94a3b8"></i>top row — original simulator rollout</span>
-      <span><i class="dot" style="background:#d83a2a"></i>bottom row — failure + <b>generated</b> recovery + success</span>
+      <span><i class="dot" style="background:#94a3b8"></i>top row: original simulator rollout</span>
+      <span><i class="dot" style="background:#d83a2a"></i>bottom row: failure + <b>generated</b> recovery + success</span>
     </div>
     <figure>
       <div class="media">
@@ -309,7 +309,7 @@
       </div>
       <figcaption class="narrow" style="text-align:center;margin-left:auto;margin-right:auto">
         A robot misses its grasp, closing the gripper on empty air. Instead of discarding the episode,
-        we ask a generative model to produce the <b>bridge</b> — the missing segment of experience that
+        we ask a generative model to produce the <b>bridge</b>: the missing segment of experience that
         carries the arm from the failed state back onto a successful trajectory. Outside the highlighted
         window the two rows are identical; inside it, the bottom row is entirely model output
         (<b>71 frames</b>, marked by the red dot).
@@ -324,14 +324,14 @@
     <p>Large robot datasets contain abundant successful demonstrations and informative failures, yet they
       rarely show <em>how to recover</em> after a mistake. A failure marks a state in which a policy needs
       help; a successful demonstration reveals a state from which the task can continue. What is missing
-      is the segment that connects the two — and collecting it is expensive, because each recovery has to
+      is the segment that connects the two, and collecting it is expensive, because each recovery has to
       be re-rolled from the exact state where things went wrong.</p>
     <p>We propose <b>Generative Bridging (GB)</b>, a framework that converts disconnected failure and
       success trajectories into synthetic recovery demonstrations. A vision-language model parses task
       stages and detects failure-induced regressions; a retrieval module proposes semantically valid and
       locally compatible success suffixes; a pretrained inverse dynamics model generates the missing
       recovery actions; and an action-conditioned world model reconstructs the intermediate observations
-      required for frame–action policy training.</p>
+      required for frame-action policy training.</p>
     <p>Our central hypothesis is that carefully filtered synthetic bridges can improve downstream recovery
       and task success <em>without</em> requiring exact reconstruction of each real-world scene in a
       simulator. The novelty is not endpoint interpolation alone, but a complete, uncertainty-aware
@@ -347,9 +347,9 @@
   <div class="wrap">
     <span class="kicker">System design</span>
     <h2>Method overview</h2>
-    <p class="sub">The pipeline separates <em>semantic</em> decisions — when recovery is needed and where it
-      should return — from <em>generative</em> decisions — how to move, and what observations the policy
-      should see.</p>
+    <p class="sub">The pipeline separates <em>semantic</em> decisions (when recovery is needed and where it
+      should return) from <em>generative</em> decisions (how to move, and what observations the policy
+      should see).</p>
 
     <div class="pipeline" role="figure" aria-label="Generative Bridging pipeline">
       <div class="track">
@@ -399,8 +399,8 @@
       <h3>Prefix: the first stable state after failure</h3>
       <p>The prefix is <em>not</em> the moment of error itself. It is the first stable state after a
         consequential failure, when a corrective policy could reasonably take control. For every short
-        video window we predict a structured semantic state — task stage, target object, achieved
-        relations, failure event, calibrated confidence — smooth those labels over time, and detect a drop
+        video window we predict a structured semantic state (task stage, target object, achieved
+        relations, failure event, calibrated confidence), smooth those labels over time, and detect a drop
         from the highest reliably achieved stage.</p>
     </div>
 
@@ -438,8 +438,8 @@
     <div class="narrow">
       <div class="note amber">
         <p><strong>Key design rule.</strong> If the robot regresses from stage 3 to stage 1, the target
-          should not merely be stage 2. It should restore the last reliably achieved state — stage 3
-          completed — or enter stage 4, reducing the chance of replaying the same failed transition.</p>
+          should not merely be stage 2. It should restore the last reliably achieved state (stage 3
+          completed) or enter stage 4, reducing the chance of replaying the same failed transition.</p>
       </div>
 
       <ol class="crit">
@@ -493,7 +493,7 @@
     <div class="narrow">
       <h3>World-model completion</h3>
       <p>The IDM gives actions but not the intermediate visual observations. For a policy predicting
-        <em>H</em> actions from one frame — e.g. <em>H</em> = 32 — the world model needs to supply only one
+        <em>H</em> actions from one frame (e.g. <em>H</em> = 32), the world model needs to supply only one
         conditioning frame per chunk, so generation can run at chunk boundaries rather than densely.</p>
       <div class="eqn">
         ô<sub>(k+1)H</sub> = W(ô<sub>kH</sub>, â<sub>kH:(k+1)H−1</sub>),&nbsp;&nbsp;
@@ -517,13 +517,13 @@
   <div class="wrap">
     <span class="kicker">Early result · step 06</span>
     <h2>Regenerating the recovery window</h2>
-    <p class="sub">One conditioning frame, then actions only — the model never sees another real frame.</p>
+    <p class="sub">One conditioning frame, then actions only. The model never sees another real frame.</p>
 
     <div class="narrow">
       <p>To test the observation-completion component in isolation, we fine-tune <b>Cosmos3-Nano</b> into
         an action-conditioned forward-dynamics model on RoboCasa kitchen manipulation, jointly generating
         three camera views on a single canvas so the produced frames stay mutually consistent.</p>
-      <p>The episode below splices a failed rollout to a successful one at frame 185 — a hand-constructed
+      <p>The episode below splices a failed rollout to a successful one at frame 185, a hand-constructed
         instance of the prefix/suffix pair the retrieval stage is meant to find automatically. We hand the
         model <b>frame 184 alone</b>, plus the 71 recorded actions of the recovery window, and let it
         generate the intervening frames as five chained 16-action chunks. Each chunk conditions on the last
@@ -550,14 +550,14 @@
             <tr><th>Setting</th><th>PSNR&nbsp;(dB)</th><th>Frames above baseline</th></tr>
           </thead>
           <tbody>
-            <tr><td>Repeat conditioning frame</td><td class="num">15.78</td><td class="num">—</td></tr>
+            <tr><td>Repeat conditioning frame</td><td class="num">15.78</td><td class="num">n/a</td></tr>
             <tr class="best"><td>Generated recovery (ours)</td><td class="num">20.79</td><td class="num">71 / 71</td></tr>
           </tbody>
         </table>
       </div>
       <p style="font-size:14.5px;color:var(--muted);margin-top:14px">
         Measured over the 71 recovery frames against the simulator rollout, on the three-view strip.
-        Per-chunk PSNR: 21.34 · 20.73 · 21.73 · 20.64 · 17.85 — degradation is confined to the final
+        Per-chunk PSNR: 21.34 · 20.73 · 21.73 · 20.64 · 17.85. Degradation is confined to the final
         chunk, consistent with autoregressive drift.
       </p>
 
@@ -580,8 +580,8 @@
 
     <div class="narrow">
       <p>The world model is trained in <code>forward_dynamics</code> mode: every action token is clean
-        conditioning and the loss is vision-only rectified flow. The three RoboCasa cameras — two
-        third-person agentviews and the wrist camera — are tiled into one 640×640 canvas so a single
+        conditioning and the loss is vision-only rectified flow. The three RoboCasa cameras (two
+        third-person agentviews and the wrist camera) are tiled into one 640×640 canvas so a single
         generation pass keeps them geometrically consistent with each other, then sliced back apart
         downstream. Actions are 7-D arm deltas re-encoded to a 10-D
         <code>[Δpos, rot6d, gripper]</code> layout and quantile-normalized.</p>
@@ -606,7 +606,7 @@
       <figcaption>
         End-effector displacement, path geometry and gripper aperture across the episode.
         The shaded band is the recovery window: the gripper reopens, the arm descends toward the object,
-        and the re-grasp closes at f224 — after which the aperture stops short of closing, the signature
+        and the re-grasp closes at f224, after which the aperture stops short of closing, the signature
         of an object between the fingers.
       </figcaption>
     </figure>
@@ -672,7 +672,7 @@
           </tr>
           <tr>
             <td>Controlled execution</td>
-            <td>Are bridges executable when full state is available? Run the pipeline on native simulation tasks where scenes and contacts are known — not as exact replay of real scenes.</td>
+            <td>Are bridges executable when full state is available? Run the pipeline on native simulation tasks where scenes and contacts are known, not as exact replay of real scenes.</td>
             <td>Execution success, collision rate, horizon error</td>
           </tr>
           <tr>
@@ -715,9 +715,9 @@
     <ol class="rq">
       <li><span class="id">RQ1</span><p>Does semantic stage reasoning select better recovery start and target states than scalar progress or visual nearest neighbors?</p></li>
       <li><span class="id">RQ2</span><p>Does Generative Bridging improve downstream task success specifically after perturbations and naturally occurring failures?</p></li>
-      <li><span class="id">RQ3</span><p>Which filtering signals — local geometry, predicted horizon, endpoint agreement, or control cost — best predict useful synthetic data?</p></li>
+      <li><span class="id">RQ3</span><p>Which filtering signals best predict useful synthetic data: local geometry, predicted horizon, endpoint agreement, or control cost?</p></li>
       <li><span class="id">RQ4</span><p>Are world-model-generated observations necessary, and what temporal density is sufficient for action-chunk policies?</p></li>
-      <li><span class="id">RQ5</span><p>How does the quality–diversity tradeoff change as the synthetic-to-real training ratio and bridge horizon increase?</p></li>
+      <li><span class="id">RQ5</span><p>How does the quality-diversity tradeoff change as the synthetic-to-real training ratio and bridge horizon increase?</p></li>
     </ol>
   </div>
 </section>
@@ -751,7 +751,7 @@
       <li class="wip">Held-out evaluation on episodes excluded from world-model training</li>
       <li class="wip">VLM stage parser, failure-event labels and prefix detection benchmark</li>
       <li class="next">Suffix retrieval with semantic gates, object-centric compatibility and horizon prediction</li>
-      <li class="next">IDM bridge generation with acceptance filters — synthetic recovery corpus v1</li>
+      <li class="next">IDM bridge generation with acceptance filters (synthetic recovery corpus v1)</li>
       <li class="next">Perceptual metrics (LPIPS / FVD) alongside PSNR</li>
       <li class="next">Downstream: training a manipulation policy on the generated bridges</li>
     </ul>
@@ -772,7 +772,7 @@
 
 <footer>
   <div class="wrap">
-    <p>Page under construction — content and numbers subject to change.</p>
+    <p>Page under construction. Content and numbers subject to change.</p>
   </div>
 </footer>
 
