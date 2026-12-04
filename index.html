@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Generative Failure-to-Success Bridging for Robot Learning</title>
-<meta name="description" content="Turning offline robot failures and successes into synthetic recovery demonstrations: VLM stage reasoning selects where recovery starts and ends, an inverse dynamics model generates the bridging actions, and a world model completes the observations.">
-<meta property="og:title" content="Generative Failure-to-Success Bridging for Robot Learning">
-<meta property="og:description" content="Synthesizing recovery demonstrations from offline real-world robot data.">
+<title>CutStitch: Offline Generative Trajectory Stitching for Robot Learning</title>
+<meta name="description" content="CutStitch joins a failed rollout to a successful one by generating the span between them, turning discarded failures into on-policy training data.">
+<meta property="og:title" content="CutStitch: Offline Generative Trajectory Stitching for Robot Learning">
+<meta property="og:description" content="Turning a policy's failed rollouts into training data by generating the span that joins a failure to a success.">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://junhahyung.github.io/FailureToSuccess/static/images/teaser.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -19,16 +20,11 @@
     --line: #e3e6ea;
     --bg: #ffffff;
     --soft: #f7f8fa;
-    --accent: #b4321e;
-    --gen: #d83a2a;
-    --ok: #1a7f5a;
-    --amber: #b3762a;
-    --amber-soft: #fdf6ea;
-    --amber-line: #ecd9b8;
-    --red-soft: #fdf1ef;
-    --red-line: #f0d5cd;
-    --ok-soft: #eef7f2;
-    --ok-line: #cbe5da;
+    --accent: #7c3aed;
+    --accent-soft: #f5f0ff;
+    --accent-line: #e2d5fb;
+    --fail: #e5534b;
+    --succ: #3b82f6;
     --max: 960px;
   }
   * { box-sizing: border-box; }
@@ -47,7 +43,7 @@
     display: inline-flex; align-items: center; gap: 9px; margin-bottom: 26px;
     font-family: "JetBrains Mono", ui-monospace, monospace;
     font-size: 12px; letter-spacing: .11em; text-transform: uppercase;
-    color: var(--accent); background: var(--red-soft); border: 1px solid var(--red-line);
+    color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-line);
     border-radius: 100px; padding: 7px 16px;
   }
   .wip::before {
@@ -60,8 +56,9 @@
     font-family: "Source Serif 4", Georgia, serif;
     font-size: clamp(30px, 5vw, 46px); line-height: 1.16; font-weight: 700;
     letter-spacing: -.015em; color: var(--ink); margin: 0 auto 26px;
-    max-width: 17ch; text-wrap: balance;
+    max-width: 22ch; text-wrap: balance;
   }
+  h1 .name { color: var(--accent); font-variant: small-caps; letter-spacing: .01em; }
   .authors { font-size: 18px; color: var(--ink); margin: 0 0 6px; font-weight: 500; line-height: 1.55; }
   .authors a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
   .authors a:hover { border-bottom-color: var(--accent); color: var(--accent); }
@@ -96,35 +93,48 @@
   }
   p { margin: 0 0 17px; }
   a { color: var(--accent); }
-  code {
-    font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .87em;
-    background: var(--soft); border: 1px solid var(--line);
-    border-radius: 3px; padding: 1.5px 5px;
-  }
-  .kicker {
-    display: block; text-align: center; margin: 0 0 10px;
-    font-family: "JetBrains Mono", ui-monospace, monospace;
-    font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent);
-  }
+  .sc { font-variant: small-caps; letter-spacing: .02em; }
 
   /* ---------- media ---------- */
   figure { margin: 0 0 8px; }
   .media {
-    border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
-    background: #101319; box-shadow: 0 1px 2px rgba(20,22,26,.05), 0 12px 32px -18px rgba(20,22,26,.35);
+    border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff;
+    box-shadow: 0 1px 2px rgba(20,22,26,.05), 0 12px 32px -18px rgba(20,22,26,.30);
   }
-  .media video, .media img { display: block; width: 100%; height: auto; }
+  .media img { display: block; width: 100%; height: auto; }
+  .media.pad { padding: 14px; }
   .scroll { overflow-x: auto; }
-  .scroll img { min-width: 900px; }
+  .scroll img { min-width: 880px; }
   figcaption {
     font-size: 14px; color: var(--muted); margin-top: 13px; line-height: 1.6;
     max-width: 76ch;
   }
   figcaption b { color: var(--ink); font-weight: 600; }
+  .center { text-align: center; margin-left: auto; margin-right: auto; }
+  .teaser { max-width: 640px; margin: 0 auto; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 44px; }
+  @media (max-width: 720px) { .pair { grid-template-columns: 1fr; } }
 
-  .legend { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; margin: 0 0 26px; font-size: 14.5px; }
-  .legend span { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
-  .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  /* ---------- steps ---------- */
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 30px 0 0; }
+  ol.steps li {
+    counter-increment: s; position: relative; padding: 12px 0 12px 44px;
+    border-bottom: 1px solid var(--line); font-size: 15.5px;
+  }
+  ol.steps li::before {
+    content: "(" counter(s, lower-alpha) ")"; position: absolute; left: 0; top: 12px;
+    font-family: "JetBrains Mono", monospace; font-size: 13.5px; color: var(--accent);
+  }
+  ol.steps b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 0 0 40px; }
+  .stat { text-align: center; padding: 20px 12px; border: 1px solid var(--line); border-radius: 6px; }
+  .stat .v { font-family: "JetBrains Mono", monospace; font-size: 25px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stat .v .from { color: var(--muted); font-size: 18px; }
+  .stat .v .to { color: var(--accent); font-weight: 500; }
+  .stat .k { font-size: 13.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+  @media (max-width: 720px) { .stats { grid-template-columns: 1fr; } }
 
   /* ---------- pipeline ---------- */
   .pipeline { margin: 8px 0 0; padding: 26px 22px 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); }
@@ -203,51 +213,16 @@
   /* ---------- table ---------- */
   .tw { overflow-x: auto; margin: 26px 0 0; }
   table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 15px; }
-  th, td { padding: 11px 16px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+  caption { caption-side: bottom; text-align: left; font-size: 14px; color: var(--muted); padding-top: 12px; line-height: 1.6; }
+  th, td { padding: 9px 16px; text-align: left; border-bottom: 1px solid var(--line); }
   th { font-size: 12.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
   td.num { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  td:first-child { color: var(--ink); font-weight: 600; }
-  tr.best td { background: var(--ok-soft); }
-  tr.best td.num { color: var(--ok); font-weight: 500; }
-  table.plan { font-size: 14.5px; }
-  table.plan td { color: var(--muted); }
-
-  .note {
-    background: var(--soft); border-left: 3px solid var(--accent);
-    padding: 18px 22px; border-radius: 0 5px 5px 0; margin: 30px 0 0; font-size: 15.5px;
-  }
-  .note p:last-child { margin-bottom: 0; }
-  .note strong { color: var(--ink); }
-  .note.amber { background: var(--amber-soft); border-left-color: var(--amber); }
-
-  /* ---------- research questions ---------- */
-  ol.rq { list-style: none; margin: 26px 0 0; padding: 0; border-top: 1px solid var(--line); }
-  ol.rq li {
-    display: grid; grid-template-columns: 54px 1fr; gap: 16px;
-    padding: 18px 0; border-bottom: 1px solid var(--line);
-  }
-  ol.rq .id { font-family: "JetBrains Mono", monospace; font-size: 12.5px; color: var(--accent); font-weight: 500; padding-top: 4px; }
-  ol.rq p { margin: 0; font-family: "Source Serif 4", Georgia, serif; font-size: 17px; color: var(--ink); line-height: 1.5; }
-
-  /* ---------- risks ---------- */
-  .risks { display: grid; gap: 10px; margin: 26px 0 0; }
-  .risk { display: grid; grid-template-columns: minmax(180px, .75fr) minmax(0, 1.4fr); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-  .risk .r-name { padding: 15px 18px; background: var(--red-soft); color: var(--accent); font-size: 14.5px; font-weight: 650; }
-  .risk .r-resp { padding: 15px 18px; font-size: 14.5px; color: var(--muted); line-height: 1.6; }
-
-  /* ---------- status list ---------- */
-  ul.todo { list-style: none; padding: 0; margin: 18px 0 0; }
-  ul.todo li {
-    padding: 11px 0 11px 32px; border-bottom: 1px solid var(--line);
-    position: relative; font-size: 15.5px;
-  }
-  ul.todo li::before {
-    position: absolute; left: 4px; top: 11px;
-    font-family: "JetBrains Mono", monospace; font-size: 13px;
-  }
-  ul.todo li.done::before { content: "✓"; color: var(--ok); }
-  ul.todo li.wip::before { content: "◑"; color: var(--accent); }
-  ul.todo li.next::before { content: "○"; color: var(--muted); }
+  td.num small { color: var(--muted); font-size: 12px; }
+  tr.grp td { font-size: 13px; font-style: italic; color: var(--muted); padding-top: 14px; border-bottom: 0; }
+  tr.ind td:first-child { padding-left: 30px; }
+  tr.best td { background: var(--accent-soft); }
+  tr.best td.num { color: var(--accent); font-weight: 500; }
+  tr.best td:first-child { color: var(--ink); font-weight: 600; }
 
   pre {
     background: var(--soft); border: 1px solid var(--line); border-radius: 5px;
@@ -279,7 +254,7 @@
 <header>
   <div class="wrap">
     <div class="wip">Work in progress</div>
-    <h1>Generative Failure-to-Success Bridging for Robot Learning</h1>
+    <h1><span class="name">CutStitch</span>: Offline Generative Trajectory Stitching for Robot Learning</h1>
     <p class="authors">
       <a href="https://junhahyung.github.io/">Junha Hyung</a><sup>*</sup>,
       Hyojin Jang<sup>*</sup>,
@@ -298,21 +273,14 @@
 
 <section id="teaser">
   <div class="wrap">
-    <div class="legend">
-      <span><i class="dot" style="background:#94a3b8"></i>top row: original simulator rollout</span>
-      <span><i class="dot" style="background:#d83a2a"></i>bottom row: failure + <b>generated</b> recovery + success</span>
-    </div>
-    <figure>
-      <div class="media">
-        <video controls loop muted autoplay playsinline preload="metadata"
-               src="static/videos/bridging_full_comparison.mp4"></video>
+    <figure class="teaser">
+      <div class="media pad">
+        <img src="static/images/teaser.jpg" alt="CutStitch joins the prefix of a failed trajectory to the suffix of a successful one by generating the span between them, and the resulting data improves the policy">
       </div>
-      <figcaption class="narrow" style="text-align:center;margin-left:auto;margin-right:auto">
-        A robot misses its grasp, closing the gripper on empty air. Instead of discarding the episode,
-        we ask a generative model to produce the <b>bridge</b>: the missing segment of experience that
-        carries the arm from the failed state back onto a successful trajectory. Outside the highlighted
-        window the two rows are identical; inside it, the bottom row is entirely model output
-        (<b>71 frames</b>, marked by the red dot).
+      <figcaption class="center">
+        <b><span class="sc">CutStitch</span> turns failures into training data.</b>
+        It generates the span that joins the prefix of a failure to the suffix of a success,
+        producing high-quality training data that improves the base policies.
       </figcaption>
     </figure>
   </div>
@@ -321,458 +289,163 @@
 <section id="abstract">
   <div class="wrap narrow">
     <h2>Abstract</h2>
-    <p>Large robot datasets contain abundant successful demonstrations and informative failures, yet they
-      rarely show <em>how to recover</em> after a mistake. A failure marks a state in which a policy needs
-      help; a successful demonstration reveals a state from which the task can continue. What is missing
-      is the segment that connects the two, and collecting it is expensive, because each recovery has to
-      be re-rolled from the exact state where things went wrong.</p>
-    <p>We propose <b>Generative Bridging (GB)</b>, a framework that converts disconnected failure and
-      success trajectories into synthetic recovery demonstrations. A vision-language model parses task
-      stages and detects failure-induced regressions; a retrieval module proposes semantically valid and
-      locally compatible success suffixes; a pretrained inverse dynamics model generates the missing
-      recovery actions; and an action-conditioned world model reconstructs the intermediate observations
-      required for frame-action policy training.</p>
-    <p>Our central hypothesis is that carefully filtered synthetic bridges can improve downstream recovery
-      and task success <em>without</em> requiring exact reconstruction of each real-world scene in a
-      simulator. The novelty is not endpoint interpolation alone, but a complete, uncertainty-aware
-      framework for turning offline failures and successes into training data that teaches a robot how to
-      get back on track.</p>
-    <p>This page reports early progress on the observation-completion component: a world model fine-tuned
-      on RoboCasa regenerates a 71-frame recovery window from a single conditioning frame and an action
-      sequence. The full pipeline and downstream policy evaluation are in progress.</p>
+    <p>A robot policy needs training data from the situations it fails in. Such data is usually
+      collected by deliberately creating failures or by having a human take over during deployment,
+      which covers only anticipated situations or costs operator and robot time. Meanwhile, failed
+      rollouts accumulate with every evaluation of a policy but are often discarded.</p>
+    <p>We propose <b class="sc">CutStitch</b>, an offline augmentation method that joins two recorded
+      trajectories of the same environment by generating the span between them. A Goal-Conditioned
+      World Model generates the frames of the span, and an inverse dynamics model infers the actions
+      from consecutive generated frames, so that the actions draw on the motion prior of large-scale
+      video pretraining. Applied to the policy's own rollouts, it cuts a failed rollout before or after
+      its failure and joins it to a successful rollout of the same environment, turning discarded
+      failures into on-policy data that prevents the failure or recovers from it. A verifier that needs
+      no simulator keeps the spans whose actions reach the successful state.</p>
+    <p>Retraining &pi;<sub>0.5</sub> on this data raises its task success on eight RoboCasa
+      pick-and-place tasks from 53.8 to 65.0% and its success from held-out failure states from 8.9 to
+      38.6%, while the baselines reach at most 54.2% task success. On a Franka FR3, it raises the
+      average task success over two tasks from 28.0 to 49.0%.</p>
   </div>
 </section>
 
 <section id="method">
   <div class="wrap">
-    <span class="kicker">System design</span>
-    <h2>Method overview</h2>
-    <p class="sub">The pipeline separates <em>semantic</em> decisions (when recovery is needed and where it
-      should return) from <em>generative</em> decisions (how to move, and what observations the policy
-      should see).</p>
+    <h2>Method</h2>
+    <p class="sub">Cut two recorded trajectories, generate the frames in between, infer the actions, and keep only the spans that verify.</p>
 
-    <div class="pipeline" role="figure" aria-label="Generative Bridging pipeline">
-      <div class="track">
-        <div class="step"><span class="num">01</span><strong>Parse stages</strong><span>VLM labels task state, entities, relations, confidence.</span></div>
-        <div class="step"><span class="num">02</span><strong>Detect failure</strong><span>Find semantic regression or a critical failure event.</span></div>
-        <div class="step"><span class="num">03</span><strong>Retrieve suffixes</strong><span>Select advanced stages from successful demonstrations.</span></div>
-        <div class="step"><span class="num">04</span><strong>Rank pairs</strong><span>Check target identity, local geometry, view, horizon.</span></div>
-        <div class="step hl"><span class="num">05</span><strong>Generate bridge</strong><span>IDM proposes bounded action sequences, up to 96 steps.</span></div>
-        <div class="step hl"><span class="num">06</span><strong>Complete frames</strong><span>World model produces chunk-start or dense observations.</span></div>
-        <div class="step"><span class="num">07</span><strong>Train policy</strong><span>Confidence-weighted real and synthetic supervision.</span></div>
+    <figure>
+      <div class="media scroll pad">
+        <img src="static/images/overview.jpg" alt="Overview of CutStitch: find cut points, generate intermediate frames at several span lengths, infer actions, verify, and retrain the policy">
       </div>
-      <p class="pipe-cap">Semantic filtering removes impossible pairings <em>before</em> expensive generation;
-        endpoint consistency filters the generated candidates afterward. Steps 5–6 are what the results
-        below exercise.</p>
-    </div>
-
-    <div class="narrow">
-      <h3>Problem formulation</h3>
-      <p>Given offline failure and success trajectories for the same task family, we synthesize a valid
-        recovery segment and use it as additional policy supervision. Each trajectory contains visual
-        observations <em>o</em>, proprioceptive state <em>q</em>, and robot actions <em>a</em>.</p>
-      <div class="eqn">
-        p = (o<sup>f</sup><sub>t<sub>p</sub></sub>, q<sup>f</sup><sub>t<sub>p</sub></sub>),&nbsp;&nbsp;
-        s = (o<sup>s</sup><sub>t<sub>s</sub></sub>, q<sup>s</sup><sub>t<sub>s</sub></sub>),&nbsp;&nbsp;
-        Â = G<sub>IDM</sub>(p, s),&nbsp;&nbsp; |Â| = L ≤ 96
-        <small>A post-failure prefix <em>p</em> is bridged to a compatible success suffix <em>s</em> by a
-          pretrained inverse dynamics model, over a bounded horizon.</small>
-      </div>
-      <div class="eqn">
-        Ô<sub>1:L</sub> = W(o<sub>p</sub>, Â),&nbsp;&nbsp;
-        τ̃<sub>rec</sub> = {(ô<sub>ℓ</sub>, q̂<sub>ℓ</sub>, â<sub>ℓ</sub>)}<sub>ℓ=0</sub><sup>L−1</sup>
-        <small>A world model <em>W</em> completes the missing observations, so the bridge can supervise an
-          observation-conditioned policy.</small>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="endpoints">
-  <div class="wrap">
-    <span class="kicker">Where recovery starts and ends</span>
-    <h2>Choosing the two endpoints</h2>
-    <p class="sub">Endpoint selection is a semantic problem before it is a generative one. Getting it wrong
-      makes every downstream generation worthless.</p>
-
-    <div class="narrow">
-      <h3>Prefix: the first stable state after failure</h3>
-      <p>The prefix is <em>not</em> the moment of error itself. It is the first stable state after a
-        consequential failure, when a corrective policy could reasonably take control. For every short
-        video window we predict a structured semantic state (task stage, target object, achieved
-        relations, failure event, calibrated confidence), smooth those labels over time, and detect a drop
-        from the highest reliably achieved stage.</p>
-    </div>
-
-    <div class="stages" aria-label="Example stage regression">
-      <span class="stg">Reach · S1</span><span class="arw">→</span>
-      <span class="stg">Grasp · S2</span><span class="arw">→</span>
-      <span class="stg">Lift · S3</span><span class="arw">→</span>
-      <span class="stg fail">Drop</span><span class="arw">→</span>
-      <span class="stg pre">Reach · S1 &nbsp;/&nbsp; Prefix</span>
-    </div>
-
-    <figure style="margin-top:34px">
-      <div class="media scroll" style="background:#fff">
-        <img src="static/images/seam_filmstrip.png" alt="Filmstrip of frames 177 to 195 showing the failed grasp and the stitch seam, in the agentview and wrist cameras">
-      </div>
-      <figcaption>
-        A concrete prefix in our RoboCasa episode. Frames 177–195, agentview (top) and wrist (bottom).
-        The gripper closes on empty air beside the potato; the prefix is taken once the arm settles after
-        the failed grasp, not at the instant of the miss.
-      </figcaption>
     </figure>
 
     <div class="narrow">
-      <h3>Suffix: restore the last reliably achieved stage</h3>
-      <p>Suffix selection is a constrained retrieval problem: first require semantic validity, then rank
-        candidates by local compatibility and generative feasibility.</p>
-    </div>
-
-    <div class="stages" aria-label="Example recovery target">
-      <span class="stg pre">Current · S1</span><span class="arw">⇢</span>
-      <span class="stg">S2</span><span class="arw">⇢</span>
-      <span class="stg suf">S3 complete &nbsp;/&nbsp; S4 entry</span>
-    </div>
-
-    <div class="narrow">
-      <div class="note amber">
-        <p><strong>Key design rule.</strong> If the robot regresses from stage 3 to stage 1, the target
-          should not merely be stage 2. It should restore the last reliably achieved state (stage 3
-          completed) or enter stage 4, reducing the chance of replaying the same failed transition.</p>
-      </div>
-
-      <ol class="crit">
-        <li><div><strong>Semantic gate</strong><span>Same task family, same manipulated entity, and target stage at or beyond the pre-failure stage.</span></div></li>
-        <li><div><strong>Local compatibility</strong><span>Compare object pose, gripper pose, robot configuration, and target-relative geometry where available.</span></div></li>
-        <li><div><strong>View-invariant similarity</strong><span>Use object-centric visual embeddings; tolerate background differences that do not alter contact geometry.</span></div></li>
-        <li><div><strong>Horizon feasibility</strong><span>Reject candidates predicted to require more than 96 steps, or to violate action and workspace limits.</span></div></li>
-        <li><div><strong>Generated endpoint test</strong><span>Run top-ranked pairs through the IDM and world model; retain candidates whose predicted endpoint best matches the suffix.</span></div></li>
+      <ol class="steps">
+        <li><b>Find cut points.</b> Every frame is labelled with a progress level. The failure is cut
+          where its progress level drops, and the success is resumed one level higher.</li>
+        <li><b>Generate the span.</b> The Goal-Conditioned World Model generates the frames between the
+          two recorded frames at several span lengths <i>K</i>.</li>
+        <li><b>Infer actions.</b> An inverse dynamics model infers the actions of the span window by
+          window from consecutive generated frames.</li>
+        <li><b>Verify.</b> A verifier that needs no simulator keeps the shortest span whose frames and
+          actions reach the successful state.</li>
+        <li><b>Retrain.</b> The resulting stitch demonstrations are added to the training data of the
+          policy.</li>
       </ol>
+    </div>
 
-      <div class="eqn">
-        s* = arg min<sub>s ∈ 𝒞(p)</sub> [ λ<sub>goal</sub>d<sub>ϕ</sub>(ô<sub>L</sub>, o<sub>s</sub>)
-        + λ<sub>ctx</sub>d<sub>ctx</sub>(p,s)
-        + λ<sub>dyn</sub>J<sub>dyn</sub>(Â)
-        + λ<sub>len</sub>L ]
-        <small>Subject to semantic-stage admissibility, matching target identity, action bounds, and
-          <em>L</em> ≤ 96.</small>
-      </div>
+    <div class="pair">
+      <figure>
+        <div class="media pad">
+          <img src="static/images/cut.jpg" alt="Choosing the cut points on a failed and a successful trajectory by progress level">
+        </div>
+        <figcaption>
+          <b>Choosing the cut points.</b> <i>t</i>* is taken on the failure before it fails, to prevent
+          the failure, or after it, to recover from it. <i>u</i>* is taken on the success at a frame one
+          progress level above that of <i>t</i>*. The span between them is generated.
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="media pad">
+          <img src="static/images/verify.jpg" alt="The verifier back-projects object pixels into points and measures how many lie between the fingers when the gripper closes">
+        </div>
+        <figcaption>
+          <b>Verifying a span.</b> The object's pixels at <i>t</i>* are back-projected into points. The
+          verifier measures the fraction of these points between the fingers where the inferred actions
+          start to close the gripper, and a classifier turns it, with gripper features, into an
+          acceptance probability.
+        </figcaption>
+      </figure>
     </div>
   </div>
 </section>
 
-<section id="generation">
+<section id="method">
   <div class="wrap">
-    <span class="kicker">Action and observation synthesis</span>
-    <h2>Generating the bridge</h2>
-    <p class="sub">A pretrained IDM supplies the actions; an action-conditioned world model supplies the
-      observations an observation-conditioned policy needs.</p>
+    <h2>Results</h2>
+    <p class="sub">Retraining &pi;<sub>0.5</sub> on stitch demonstrations made from its own rollouts, in simulation and on a real Franka FR3.</p>
 
-    <div class="cards c3">
-      <article class="card">
-        <span class="tag">Condition</span>
-        <h4>Two endpoints</h4>
-        <p>The failure prefix anchors the recovery start; the success suffix specifies a state from which
-          task execution can resume.</p>
-      </article>
-      <article class="card">
-        <span class="tag">Generate</span>
-        <h4>Variable horizon</h4>
-        <p>Produce a bounded sequence of up to roughly 96 action steps, allowing recoveries longer than a
-          typical 32-action policy chunk.</p>
-      </article>
-      <article class="card">
-        <span class="tag">Filter</span>
-        <h4>Quality before volume</h4>
-        <p>Prefer endpoint agreement, smooth and bounded controls, collision-risk proxies, and model
-          confidence over unfiltered synthetic scale.</p>
-      </article>
-    </div>
-
-    <div class="narrow">
-      <h3>World-model completion</h3>
-      <p>The IDM gives actions but not the intermediate visual observations. For a policy predicting
-        <em>H</em> actions from one frame (e.g. <em>H</em> = 32), the world model needs to supply only one
-        conditioning frame per chunk, so generation can run at chunk boundaries rather than densely.</p>
-      <div class="eqn">
-        ô<sub>(k+1)H</sub> = W(ô<sub>kH</sub>, â<sub>kH:(k+1)H−1</sub>),&nbsp;&nbsp;
-        k = 0, …, ⌈L/H⌉−1
-        <small>Chunk-boundary generation supplies exactly one conditioning frame for each policy action
-          chunk. Dense per-step frames are optional.</small>
-      </div>
-
-      <div class="note">
-        <p><strong>Interpretation boundary.</strong> Endpoint interpolation is not by itself proof of
-          physical recoverability, and if the same world model both generates observations and ranks
-          bridges, endpoint consistency may just reflect model bias. "Recovery" is claimed at the
-          <em>policy</em> level; generated bridges are candidate supervision, filtered by consistency
-          signals and calibrated against held-out real transitions.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="progress">
-  <div class="wrap">
-    <span class="kicker">Early result · step 06</span>
-    <h2>Regenerating the recovery window</h2>
-    <p class="sub">One conditioning frame, then actions only. The model never sees another real frame.</p>
-
-    <div class="narrow">
-      <p>To test the observation-completion component in isolation, we fine-tune <b>Cosmos3-Nano</b> into
-        an action-conditioned forward-dynamics model on RoboCasa kitchen manipulation, jointly generating
-        three camera views on a single canvas so the produced frames stay mutually consistent.</p>
-      <p>The episode below splices a failed rollout to a successful one at frame 185, a hand-constructed
-        instance of the prefix/suffix pair the retrieval stage is meant to find automatically. We hand the
-        model <b>frame 184 alone</b>, plus the 71 recorded actions of the recovery window, and let it
-        generate the intervening frames as five chained 16-action chunks. Each chunk conditions on the last
-        frame the <em>previous chunk generated</em>, so error accumulates with no ground-truth resets.</p>
+    <div class="stats narrow">
+      <div class="stat"><div class="v"><span class="from">53.8 &rarr;</span> <span class="to">65.0</span></div><div class="k">RoboCasa task success (%), eight tasks</div></div>
+      <div class="stat"><div class="v"><span class="from">8.9 &rarr;</span> <span class="to">38.6</span></div><div class="k">Success from held-out failure states (%)</div></div>
+      <div class="stat"><div class="v"><span class="from">28.0 &rarr;</span> <span class="to">49.0</span></div><div class="k">Franka FR3 task success (%), two tasks</div></div>
     </div>
 
     <figure>
-      <div class="media">
-        <video controls loop muted playsinline preload="metadata"
-               src="static/videos/bridging_zoom_comparison.mp4"></video>
+      <div class="media scroll pad">
+        <img src="static/images/qualitative.jpg" alt="Generated spans between t* on the failure and u* on the success, in RoboCasa simulation and on the real robot">
       </div>
       <figcaption>
-        Frames 165–264, zoomed in around the transition. Top: simulator ground truth.
-        Bottom: model output. Arm pose, potato position and the timing of the re-approach track the
-        reference; the visible gap is mostly sharpness. Past the recovery window (f256 onward) the
-        rollout keeps running without ground truth and drift becomes apparent.
+        <b>Generated spans.</b> In RoboCasa (top) and on the real robot (bottom), the frames between
+        <i>t</i>* on the failure &tau;<sup>1</sup> and <i>u</i>* on the success &tau;<sup>2</sup> are
+        generated by <span class="sc">CutStitch</span>.
       </figcaption>
     </figure>
 
     <div class="narrow">
+      <h3>Comparison in simulation</h3>
       <div class="tw">
         <table>
+          <caption>Other ways of obtaining recovery data, with &pi;<sub>0.5</sub> on eight RoboCasa tasks, grouped by where the added data comes from. Mean &plusmn; standard deviation over three seeds.</caption>
           <thead>
-            <tr><th>Setting</th><th>PSNR&nbsp;(dB)</th><th>Frames above baseline</th></tr>
+            <tr><th>Method</th><th>Task success (%)</th><th>Recovery (%)</th></tr>
           </thead>
           <tbody>
-            <tr><td>Repeat conditioning frame</td><td class="num">15.78</td><td class="num">n/a</td></tr>
-            <tr class="best"><td>Generated recovery (ours)</td><td class="num">20.79</td><td class="num">71 / 71</td></tr>
+            <tr class="grp"><td colspan="3">No added data</td></tr>
+            <tr class="ind"><td>Base policy</td><td class="num">53.8 <small>&plusmn;1.01</small></td><td class="num">8.9 <small>&plusmn;1.73</small></td></tr>
+            <tr class="ind"><td>Fine-tune on demos</td><td class="num">51.8 <small>&plusmn;1.01</small></td><td class="num">7.8 <small>&plusmn;1.92</small></td></tr>
+            <tr class="grp"><td colspan="3">Own rollouts, reweighted</td></tr>
+            <tr class="ind"><td>Filtered BC</td><td class="num">52.0 <small>&plusmn;1.25</small></td><td class="num">3.9 <small>&plusmn;1.27</small></td></tr>
+            <tr class="ind"><td>AWR</td><td class="num">52.2 <small>&plusmn;1.13</small></td><td class="num">10.8 <small>&plusmn;1.67</small></td></tr>
+            <tr class="grp"><td colspan="3">Rule-based corrections</td></tr>
+            <tr class="ind"><td>DART</td><td class="num">49.8 <small>&plusmn;0.95</small></td><td class="num">8.9 <small>&plusmn;2.10</small></td></tr>
+            <tr class="ind"><td>CCIL</td><td class="num">53.0 <small>&plusmn;0.90</small></td><td class="num">5.8 <small>&plusmn;1.44</small></td></tr>
+            <tr class="ind"><td><span class="sc">Flare</span>, Retry</td><td class="num">41.0 <small>&plusmn;2.14</small></td><td class="num">3.3 <small>&plusmn;1.44</small></td></tr>
+            <tr class="grp"><td colspan="3">Scripted recoveries</td></tr>
+            <tr class="ind"><td>CaP-X</td><td class="num">50.3 <small>&plusmn;1.61</small></td><td class="num">9.7 <small>&plusmn;1.73</small></td></tr>
+            <tr class="grp"><td colspan="3">Action-only bridges</td></tr>
+            <tr class="ind"><td>Kinematic interpolation</td><td class="num">54.0 <small>&plusmn;0.87</small></td><td class="num">12.8 <small>&plusmn;1.92</small></td></tr>
+            <tr class="ind"><td><span class="sc">Needle</span></td><td class="num">54.2 <small>&plusmn;1.04</small></td><td class="num">13.3 <small>&plusmn;1.67</small></td></tr>
+            <tr class="grp"><td colspan="3">Generated video, inferred actions</td></tr>
+            <tr class="ind"><td>DreamGen-style</td><td class="num">46.5 <small>&plusmn;1.15</small></td><td class="num">2.2 <small>&plusmn;0.96</small></td></tr>
+            <tr class="ind"><td><span class="sc">CutStitch</span>, authored failures</td><td class="num">53.5 <small>&plusmn;0.87</small></td><td class="num">12.8 <small>&plusmn;2.10</small></td></tr>
+            <tr class="best"><td><span class="sc">CutStitch</span> (ours)</td><td class="num">65.0 <small>&plusmn;0.90</small></td><td class="num">38.6 <small>&plusmn;1.92</small></td></tr>
           </tbody>
         </table>
       </div>
-      <p style="font-size:14.5px;color:var(--muted);margin-top:14px">
-        Measured over the 71 recovery frames against the simulator rollout, on the three-view strip.
-        Per-chunk PSNR: 21.34 · 20.73 · 21.73 · 20.64 · 17.85. Degradation is confined to the final
-        chunk, consistent with autoregressive drift.
-      </p>
 
-      <div class="note">
-        <p><strong>What this number is and is not.</strong> The failed rollout for this task is present in
-          the world model's fine-tuning set, so the scene and its initial state are not unseen. The result
-          should be read as <em>action-following fidelity within a known scene</em>, not as generalization
-          to novel scenes, and not yet as evidence that the bridge is physically recoverable. A held-out
-          evaluation is part of the ongoing work below.</p>
+      <h3>Real robot</h3>
+      <div class="tw">
+        <table>
+          <caption>Task success on a Franka FR3 with &pi;<sub>0.5</sub> as the policy, with successes out of 50 trials in parentheses.</caption>
+          <thead>
+            <tr><th>Method</th><th>Pick-and-place (%)</th><th>Peg insertion (%)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Base policy</td><td class="num">34 <small>(17/50)</small></td><td class="num">22 <small>(11/50)</small></td></tr>
+            <tr><td><span class="sc">Needle</span></td><td class="num">38 <small>(19/50)</small></td><td class="num">32 <small>(16/50)</small></td></tr>
+            <tr class="best"><td><span class="sc">CutStitch</span> (ours)</td><td class="num">56 <small>(28/50)</small></td><td class="num">42 <small>(21/50)</small></td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
-  </div>
-</section>
-
-<section id="setup">
-  <div class="wrap">
-    <span class="kicker">Implementation</span>
-    <h2>Setup</h2>
-    <p class="sub">Three views generated jointly, so the bridge is usable as multi-view training data.</p>
-
-    <div class="narrow">
-      <p>The world model is trained in <code>forward_dynamics</code> mode: every action token is clean
-        conditioning and the loss is vision-only rectified flow. The three RoboCasa cameras (two
-        third-person agentviews and the wrist camera) are tiled into one 640×640 canvas so a single
-        generation pass keeps them geometrically consistent with each other, then sliced back apart
-        downstream. Actions are 7-D arm deltas re-encoded to a 10-D
-        <code>[Δpos, rot6d, gripper]</code> layout and quantile-normalized.</p>
-    </div>
-
-    <figure>
-      <div class="media">
-        <video controls loop muted playsinline preload="metadata"
-               src="static/videos/episode_multiview.mp4"></video>
-      </div>
-      <figcaption>
-        The source episode as recorded: three RGB views over their aligned depth maps.
-        The red dot marks the recovery window. The failed grasp is clearest in the wrist camera
-        around f178–191, where the fingers close to 0.2&nbsp;cm on empty air beside the potato.
-      </figcaption>
-    </figure>
-
-    <figure style="margin-top:44px">
-      <div class="media scroll" style="background:#fff">
-        <img src="static/images/trajectory_analysis.png" alt="End-effector trajectory and gripper aperture analysis">
-      </div>
-      <figcaption>
-        End-effector displacement, path geometry and gripper aperture across the episode.
-        The shaded band is the recovery window: the gripper reopens, the arm descends toward the object,
-        and the re-grasp closes at f224, after which the aperture stops short of closing, the signature
-        of an object between the fingers.
-      </figcaption>
-    </figure>
-  </div>
-</section>
-
-<section id="training">
-  <div class="wrap narrow">
-    <span class="kicker">Learning objective</span>
-    <h2>Policy training</h2>
-    <p class="sub">Train on real demonstrations and accepted synthetic bridges jointly, while explicitly
-      accounting for synthetic-data uncertainty.</p>
-
-    <div class="eqn">
-      ℒ = 𝔼<sub>τ∼𝒟<sub>real</sub></sub>[ℓ<sub>π</sub>(τ)]
-      + β · 𝔼<sub>τ̃∼𝒟<sub>GB</sub></sub>[w(τ̃) ℓ<sub>π</sub>(τ̃)]
-      <small><em>β</em> controls synthetic-data exposure; <em>w</em> combines VLM confidence, pair
-        compatibility, endpoint agreement, and dynamics quality.</small>
-    </div>
-
-    <div class="cards c3">
-      <article class="card">
-        <h4>Curriculum</h4>
-        <p>Begin with short, high-confidence bridges; introduce longer and more diverse recoveries after
-          the policy learns stable local correction.</p>
-      </article>
-      <article class="card">
-        <h4>Mixture control</h4>
-        <p>Tune real-to-synthetic sampling and cap repeated suffix patterns to avoid synthetic
-          distribution dominance.</p>
-      </article>
-      <article class="card">
-        <h4>Confidence weighting</h4>
-        <p>Down-weight uncertain VLM parses, large context mismatch, weak endpoint agreement, and
-          high-action-cost bridges.</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section id="evaluation">
-  <div class="wrap">
-    <span class="kicker">Evidence strategy</span>
-    <h2>Evaluation plan</h2>
-    <p class="sub">The primary claim is downstream policy improvement. Bridge-level metrics establish
-      plausibility and diagnose failure modes, but do not replace real task evaluation.</p>
-
-    <div class="tw">
-      <table class="plan">
-        <thead>
-          <tr><th>Study</th><th>Question</th><th>Primary metrics</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Downstream policy</td>
-            <td>Does GB improve behavior after mistakes? Train identical policies with and without generated recovery data; evaluate on held-out scenes and induced perturbations.</td>
-            <td>Task success, post-failure recovery, interventions, time-to-recovery</td>
-          </tr>
-          <tr>
-            <td>Bridge consistency</td>
-            <td>Do generated actions approach the selected suffix? World-model endpoint comparison, proprioceptive agreement, action-limit and smoothness checks.</td>
-            <td>Endpoint distance, control cost, rejection rate</td>
-          </tr>
-          <tr>
-            <td>Controlled execution</td>
-            <td>Are bridges executable when full state is available? Run the pipeline on native simulation tasks where scenes and contacts are known, not as exact replay of real scenes.</td>
-            <td>Execution success, collision rate, horizon error</td>
-          </tr>
-          <tr>
-            <td>Human audit</td>
-            <td>Do samples look semantically and physically plausible? Blind comparison of random, retrieved, and GB-filtered trajectory clips.</td>
-            <td>Preference, plausibility, target correctness</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="cards c2" style="margin-top:30px">
-      <article class="card">
-        <span class="tag">Baselines</span>
-        <ol class="crit" style="margin-top:0">
-          <li><div><strong>Real data only</strong><span>Success and failure trajectories without augmentation.</span></div></li>
-          <li><div><strong>Replay / oversampling</strong><span>Reweight real failure neighborhoods without synthesis.</span></div></li>
-          <li><div><strong>Random semantic suffix</strong><span>Same stage rules, no local compatibility or endpoint filter.</span></div></li>
-          <li><div><strong>Nearest-state retrieval</strong><span>Geometry or visual similarity without generative validation.</span></div></li>
-        </ol>
-      </article>
-      <article class="card">
-        <span class="tag">Ablations</span>
-        <ol class="crit" style="margin-top:0">
-          <li><div><strong>No VLM stage parsing</strong><span>Use scalar progress or temporal heuristics.</span></div></li>
-          <li><div><strong>No local matching</strong><span>Keep only task and stage constraints.</span></div></li>
-          <li><div><strong>No endpoint filter</strong><span>Accept every IDM sample within the horizon.</span></div></li>
-          <li><div><strong>No world-model frames</strong><span>Action-only or single-frame supervision where supported.</span></div></li>
-          <li><div><strong>Bridge horizon</strong><span>Compare ≤32, ≤64, and ≤96 steps.</span></div></li>
-        </ol>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section id="questions">
-  <div class="wrap narrow">
-    <span class="kicker">Testable hypotheses</span>
-    <h2>Research questions</h2>
-    <ol class="rq">
-      <li><span class="id">RQ1</span><p>Does semantic stage reasoning select better recovery start and target states than scalar progress or visual nearest neighbors?</p></li>
-      <li><span class="id">RQ2</span><p>Does Generative Bridging improve downstream task success specifically after perturbations and naturally occurring failures?</p></li>
-      <li><span class="id">RQ3</span><p>Which filtering signals best predict useful synthetic data: local geometry, predicted horizon, endpoint agreement, or control cost?</p></li>
-      <li><span class="id">RQ4</span><p>Are world-model-generated observations necessary, and what temporal density is sufficient for action-chunk policies?</p></li>
-      <li><span class="id">RQ5</span><p>How does the quality-diversity tradeoff change as the synthetic-to-real training ratio and bridge horizon increase?</p></li>
-    </ol>
-  </div>
-</section>
-
-<section id="risks">
-  <div class="wrap">
-    <span class="kicker">Critical view</span>
-    <h2>Risks &amp; limitations</h2>
-    <p class="sub">The proposal is strongest when it makes narrow, falsifiable claims: generated bridges are
-      useful candidate supervision, not guaranteed real-world recovery trajectories.</p>
-
-    <div class="risks">
-      <div class="risk"><div class="r-name">Failure / success environment mismatch</div><div class="r-resp">Use object-centric semantic gates and target-relative geometry. Treat background changes as nuisance only when they do not alter relevant contacts or obstacles.</div></div>
-      <div class="risk"><div class="r-name">IDM physical implausibility</div><div class="r-resp">Enforce action and workspace limits, smoothness constraints, independent endpoint scoring, and a high rejection threshold. Report acceptance rate.</div></div>
-      <div class="risk"><div class="r-name">World-model hallucination</div><div class="r-resp">Generate only the frames required by the policy interface, calibrate on held-out real transitions, and ablate action-only supervision.</div></div>
-      <div class="risk"><div class="r-name">VLM stage ambiguity</div><div class="r-resp">Use task-specific stage ontologies, temporal windows, confidence thresholds, and a small human-labeled calibration set.</div></div>
-      <div class="risk"><div class="r-name">Unreachable recovery within 96 steps</div><div class="r-resp">Predict horizon feasibility, reject overly distant targets, or decompose a bridge into verified semantic subgoals.</div></div>
-      <div class="risk"><div class="r-name">Model-circular validation</div><div class="r-resp">Separate proposal generation from scoring where possible; include human audits, held-out dynamics checks, and real policy outcomes.</div></div>
-    </div>
-  </div>
-</section>
-
-<section id="status">
-  <div class="wrap narrow">
-    <h2>Status</h2>
-    <p class="sub">This is an early-stage project page. The result above is a single-episode proof of
-      concept for one component of the pipeline; the rest is planned work.</p>
-    <ul class="todo">
-      <li class="done">Action-conditioned forward-dynamics world model fine-tuned on RoboCasa (3-view joint generation)</li>
-      <li class="done">Recovery-window regeneration from one frame + actions, beating the static baseline on every frame</li>
-      <li class="wip">Held-out evaluation on episodes excluded from world-model training</li>
-      <li class="wip">VLM stage parser, failure-event labels and prefix detection benchmark</li>
-      <li class="next">Suffix retrieval with semantic gates, object-centric compatibility and horizon prediction</li>
-      <li class="next">IDM bridge generation with acceptance filters (synthetic recovery corpus v1)</li>
-      <li class="next">Perceptual metrics (LPIPS / FVD) alongside PSNR</li>
-      <li class="next">Downstream: training a manipulation policy on the generated bridges</li>
-    </ul>
   </div>
 </section>
 
 <section id="bibtex">
   <div class="wrap narrow">
     <h2>BibTeX</h2>
-    <pre>@misc{hyung2026bridging,
-  title  = {Generative Failure-to-Success Bridging for Robot Learning},
+    <pre>@misc{hyung2026cutstitch,
+  title  = {CutStitch: Offline Generative Trajectory Stitching for Robot Learning},
   author = {Hyung, Junha and Jang, Hyojin and Choo, Jaegul},
-  year   = {2026},
-  note   = {Work in progress}
+  year   = {2026}
 }</pre>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
-    <p>Page under construction. Content and numbers subject to change.</p>
+    <p>Paper, code and videos coming soon.</p>
   </div>
 </footer>
 
