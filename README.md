@@ -3,7 +3,7 @@
 Junha Hyung\*, Hyojin Jang\*, Jaegul Choo, KAIST  
 <sub>\* equal contribution</sub>
 
-Project page (work in progress).
+Project page (under review).
 
 Live: https://junhahyung.github.io/FailureToSuccess/
 
